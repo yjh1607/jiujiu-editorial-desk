@@ -1,3 +1,4 @@
+import {readBoards} from './live-boards.js'
 import {createBreakdown} from './breakdown.js'
 import {kol,platforms,research} from './library.js'
 const $=s=>document.querySelector(s), view=$('#view'),zone='Asia/Shanghai'
@@ -208,7 +209,19 @@ function platformStatus(p) {
   const times=db.items.filter(x=>x.platform===p && x.kind!=='手动收录').map(x=>x.time).sort()
   return (db.status[p]||'等待读取')+(times.length?' · 榜单最新样本 '+stamp(times.at(-1)):'')
 }
-async function api(path,body){const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});if(!r.ok)throw Error((await r.text()).slice(0,240)||'服务暂时不可用');return r.json()}
+async function api(path,body){
+  if(path.startsWith('trends')){
+    const items=await readBoards()
+    if(!items.length)throw Error('公开榜单暂未返回，保留已有记录')
+    const status={...db.status}
+    for(const name of ['微博','抖音','小红书']){
+      const count=items.filter(item=>item.platform===name).length
+      status[name]=count?'公开榜单 · '+count+' 条':'本次榜单未返回'
+    }
+    return {items,status}
+  }
+  if(path==='work-search')return {configured:false,items:[]}
+const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});if(!r.ok)throw Error((await r.text()).slice(0,240)||'服务暂时不可用');return r.json()}
 async function backfill() {
   if (backfilling) return
   const today=Date.parse(day()+'T00:00:00+08:00')
@@ -277,7 +290,7 @@ async function refresh(interactive=false,afterVerification=false) {
       fetch('./works.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('作品库读取失败');return r.json()}),
       bulkRequested?api('work-search',{batch:db.workSearchBatch||0,seen:[...new Set(priorXhs)].slice(0,1000),platform:afterVerification?'抖音':platform==='全部平台'?'':platform}):Promise.resolve(null)
     ])
-    if(live.status==='rejected'&&edition.status==='rejected')throw live.reason
+    if(live.status==='rejected'&&(interactive||edition.status==='rejected'))throw live.reason
     const result=live.value??{items:[],status:db.status}
     const search=bulk.value
     if(bulkRequested)needsDouyinVerification=Boolean(search?.verification)
