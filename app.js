@@ -316,7 +316,7 @@ async function refresh(interactive=false,afterVerification=false) {
       const pendingCount=(search?.items||[]).filter(x=>x.needsViewpoint).length
       const outcome=(added?'当前筛选新增 '+added+' 条达标作品':'当前筛选暂无新增')+(pendingCount?' · '+pendingCount+' 篇待核观点':'')
       if(bulk.status==='rejected')refreshStatus='批量搜索失败 · '+outcome
-      else if(!search?.configured&&bulkRequested)refreshStatus='作品批量数据源未接入 · '+outcome
+      else if(!search?.configured&&bulkRequested)refreshStatus=(edition.status==='fulfilled'?'已读取公开作品库':'公开作品库读取失败')+' · '+outcome
       else if(search?.configured)refreshStatus='筛选 '+search.scanned+' 条候选 · '+outcome+(search.issues?.length?' · '+search.issues.join('；'):search.failures?' · 部分搜索失败':'')
       else refreshStatus=outcome
       toast(refreshStatus)
