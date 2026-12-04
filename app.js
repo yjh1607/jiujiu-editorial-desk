@@ -62,13 +62,14 @@ function ranked(filters=true) {
   const topics=new Map()
   const works=filters && board==='热门作品'
   for (const item of db.items) {
-    const observed=Date.parse(works?item.publishedAt:item.time)
+    const podcast=platform==='小宇宙'&&item.kind==='热门单集'
+    const observed=Date.parse(works&&!podcast?item.publishedAt:item.time)
     const monthStart=Date.parse(day().slice(0,7)+'-01T00:00:00+08:00')
     const earliest=works?(period===30?monthStart:Math.max(monthStart,floor)):floor
     const tomorrow=Date.parse(day()+'T00:00:00+08:00')+86400000
-    if (!Number.isFinite(observed)||observed<earliest||observed>=tomorrow||!safe(item.url)) continue
+    if (!Number.isFinite(observed)||(!podcast&&observed<earliest)||observed>=tomorrow||!safe(item.url)) continue
     const topic=item.kind==='热搜话题'
-    if (works ? topic||!workEligible(item) : !topic) continue
+    if (works ? topic||!workEligible(item) : !topic&&!podcast) continue
     if (filters && (
       (platform!=='全部平台' && platform!==item.platform) ||
       (filter==='10万赞以上' && !(item.likes>=100000)) ||
@@ -211,7 +212,11 @@ function platformStatus(p) {
 }
 async function api(path,body){
   if(path.startsWith('trends')){
-    const items=await readBoards()
+    const [boards,podcasts]=await Promise.all([
+      readBoards(),
+      fetch('./snapshot.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+    ])
+    const items=[...boards,...(podcasts?.items||[]).filter(x=>x.platform==='小宇宙')]
     if(!items.length)throw Error('公开榜单暂未返回，保留已有记录')
     const status={...db.status}
     for(const name of ['微博','抖音','小红书']){
