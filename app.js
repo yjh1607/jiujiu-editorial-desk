@@ -246,7 +246,13 @@ async function api(path,body){
     }
     return {items,status}
   }
-  if(path==='work-search')return {configured:false,items:[]}
+  if(path==='work-search'){
+    const url='https://raw.githubusercontent.com/yjh1607/jiujiu-editorial-desk/main/works-auto.json'
+    const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(7000)})
+    if(!response.ok)throw Error('自动采集结果暂不可用')
+    const data=await response.json()
+    return {configured:true,items:data.items||[],issues:Object.values(data.status||{}),sampledAt:data.sampledAt}
+  }
 const r=await fetch('/api/'+path,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});if(!r.ok)throw Error((await r.text()).slice(0,240)||'服务暂时不可用');return r.json()}
 async function backfill() {
   if (backfilling) return
@@ -343,7 +349,7 @@ async function refresh(interactive=false,afterVerification=false) {
       const outcome=(added?'当前筛选新增 '+added+' 条达标作品':'当前筛选暂无新增')+(pendingCount?' · '+pendingCount+' 篇待核观点':'')
       if(bulk.status==='rejected')refreshStatus='批量搜索失败 · '+outcome
       else if(!search?.configured&&bulkRequested)refreshStatus=(edition.status==='fulfilled'?'已读取公开作品库':'公开作品库读取失败')+' · '+outcome
-      else if(search?.configured)refreshStatus='筛选 '+search.scanned+' 条候选 · '+outcome+(search.issues?.length?' · '+search.issues.join('；'):search.failures?' · 部分搜索失败':'')
+      else if(search?.configured)refreshStatus=(search.sampledAt?'自动采集 '+stamp(search.sampledAt)+' · ':'')+outcome+(search.issues?.length?' · '+search.issues.join('；'):'')
       else refreshStatus=outcome
       toast(refreshStatus)
     }else if(interactive) toast(result.items.length?'本次读取 '+result.items.length+' 条榜单记录':'各平台暂未返回新记录')
