@@ -227,11 +227,17 @@ async function publicPodcastChart() {
 }
 async function api(path,body){
   if(path.startsWith('trends')){
-    const [boards,podcasts]=await Promise.all([
+    const [boards,podcasts,snapshot]=await Promise.all([
       readBoards(),
-      publicPodcastChart()
+      publicPodcastChart(),
+      fetch('./snapshot.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
     ])
     const items=[...boards,...(podcasts?.items||[]).filter(x=>x.platform==='小宇宙')]
+    for(const name of ['微博','抖音','小红书']){
+      if(!boards.some(x=>x.platform===name)){
+        items.push(...(snapshot?.items||[]).filter(x=>x.platform===name&&x.kind==='热搜话题'))
+      }
+    }
     if(!items.length)throw Error('公开榜单暂未返回，保留已有记录')
     const status={...db.status}
     for(const name of ['微博','抖音','小红书']){
