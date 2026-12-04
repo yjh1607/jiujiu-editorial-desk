@@ -210,11 +210,26 @@ function platformStatus(p) {
   const times=db.items.filter(x=>x.platform===p && x.kind!=='手动收录').map(x=>x.time).sort()
   return (db.status[p]||'等待读取')+(times.length?' · 榜单最新样本 '+stamp(times.at(-1)):'')
 }
+async function publicPodcastChart() {
+  const sourceUrl='https://raw.githubusercontent.com/cellinlab/xyzrank/main/hot_episodes.json'
+  try {
+    const response=await fetch(sourceUrl,{cache:'no-store',signal:AbortSignal.timeout(7000)})
+    if(!response.ok)throw Error('播客榜单读取失败')
+    const data=await response.json()
+    const time=new Date().toISOString()
+    const items=(data.data?.episodes||[]).filter(x=>x.title&&/^https:\/\/www\.xiaoyuzhoufm\.com\/episode\/[a-f0-9]+(?:[/?#]|$)/i.test(x.link)).slice(0,35).map((x,index)=>({
+      title:x.title,url:x.link,platform:'小宇宙',time,kind:'热门单集',
+      rank:index+1,views:x.playCount,author:x.podcastName,publishedAt:x.postTime,source:'中文播客榜公开镜像',sourceUrl
+    }))
+    if(items.length)return {items}
+  } catch {}
+  return fetch('./snapshot.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+}
 async function api(path,body){
   if(path.startsWith('trends')){
     const [boards,podcasts]=await Promise.all([
       readBoards(),
-      fetch('./snapshot.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null)
+      publicPodcastChart()
     ])
     const items=[...boards,...(podcasts?.items||[]).filter(x=>x.platform==='小宇宙')]
     if(!items.length)throw Error('公开榜单暂未返回，保留已有记录')
@@ -588,7 +603,7 @@ if(a==='savescript'&&s.output){db.scripts.push({id:id(),title:s.title,text:s.out
 if(a.startsWith('reviewtask-')){let r=db.reviews.find(x=>x.id===a.slice(11));if(r)taskModal(r.title+'：'+r.note)}}
 render()
 async function init(){
-  const files=db.seeded?['./works.json']:['./history.json','./snapshot.json','./works.json']
+  const files=db.seeded?['./works.json','./snapshot.json']:['./history.json','./snapshot.json','./works.json']
   const seeds=await Promise.allSettled(files.map(async url=>{
     const response=await fetch(url,{cache:'no-cache'})
     if(!response.ok)throw Error('未读取素材')
